@@ -57,8 +57,6 @@ export class FooterComponent {
   private shouldHide(url: string): boolean {
     const path = url.split('?')[0];
     return path === '/' || path.startsWith('/auth')
-      || path.startsWith('/publicar')
-      || path.endsWith('/editar')
       || /^\/libro\/[^/]+$/.test(path);
   }
 }

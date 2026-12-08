@@ -26,7 +26,6 @@ import { ShelfLiveService } from '../../services/shelf-live.service';
           </ng-container>
           <ng-container *ngIf="isLoggedIn && !isAdmin">
             <a class="nav-link" routerLink="/catalogo" routerLinkActive="active">Cat&aacute;logo</a>
-            <a class="nav-link" routerLink="/publicar-libro" routerLinkActive="active">Publicar libro</a>
             <a class="nav-link" routerLink="/dashboard" routerLinkActive="active">Mi espacio</a>
             <a class="nav-link" routerLink="/perfil" routerLinkActive="active">Perfil</a>
           </ng-container>
@@ -103,7 +102,6 @@ import { ShelfLiveService } from '../../services/shelf-live.service';
         </ng-container>
         <ng-container *ngIf="isLoggedIn && !isAdmin">
           <a class="mobile-link" routerLink="/catalogo" (click)="closeMenu()" routerLinkActive="active">Cat&aacute;logo</a>
-          <a class="mobile-link" routerLink="/publicar-libro" (click)="closeMenu()" routerLinkActive="active">Publicar libro</a>
           <a class="mobile-link" routerLink="/dashboard" (click)="closeMenu()" routerLinkActive="active">Mi espacio</a>
           <a class="mobile-link" routerLink="/perfil" (click)="closeMenu()" routerLinkActive="active">Perfil</a>
         </ng-container>

@@ -4,7 +4,6 @@ import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component
 import { AuthGuard } from './guards/auth.guard';
 import { AdminGuard } from './guards/admin.guard';
 import { ReaderGuard } from './guards/reader.guard';
-import { BookFormComponent } from './pages/books/book-form/book-form';
 import { PerfilComponent } from './pages/perfil/perfil.component';
 import { AdminComponent } from './pages/admin/admin.component';
 import { AdminShelfComponent } from './pages/admin/admin-shelf.component';
@@ -36,28 +35,28 @@ export const routes: Routes = [
       },
       {
         path: 'publicar-libro',
-        component: BookFormComponent,
-        canActivate: [AuthGuard, ReaderGuard]
+        redirectTo: 'catalogo',
+        pathMatch: 'full'
       },
       {
         path: 'publicar',
-        component: BookFormComponent,
-        canActivate: [AuthGuard, ReaderGuard]
+        redirectTo: 'catalogo',
+        pathMatch: 'full'
       },
       {
         path: 'libros/nuevo',
-        redirectTo: 'publicar-libro',
+        redirectTo: 'catalogo',
         pathMatch: 'full'
       },
       {
         path: 'libros/:id/editar',
-        component: BookFormComponent,
-        canActivate: [AuthGuard, ReaderGuard]
+        redirectTo: 'catalogo',
+        pathMatch: 'full'
       },
       {
         path: 'libro/:id/editar',
-        component: BookFormComponent,
-        canActivate: [AuthGuard, ReaderGuard]
+        redirectTo: 'catalogo',
+        pathMatch: 'full'
       },
       {
         path: 'mis-libros',

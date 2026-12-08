@@ -26,9 +26,6 @@ export class AuthGuard implements CanActivate {
   }
 
   private getReasonMessage(url: string): string {
-    if (url.includes('publicar-libro') || url.includes('publicar')) {
-      return 'Debes iniciar sesion para publicar un libro.';
-    }
     if (url.includes('dashboard') || url.includes('mi-espacio')) {
       return 'Debes iniciar sesion para acceder a Mi espacio.';
     }

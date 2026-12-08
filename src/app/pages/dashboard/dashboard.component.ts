@@ -27,7 +27,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly shelfLocation = SHELF_LOCATION;
 
   stats = [
-    { label: 'Libros publicados', value: 0, icon: 'library_books', tone: 'green', link: '/catalogo' },
     { label: 'En préstamo', value: 0, icon: 'menu_book', tone: 'gold', link: '/dashboard' },
     { label: 'Devueltos', value: 0, icon: 'inventory_2', tone: 'forest', link: '/dashboard' }
   ];
@@ -38,7 +37,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private loansSub?: Subscription;
 
   quickActions = [
-    { label: 'Publicar libro', description: 'Agrega un titulo disponible', icon: 'add_circle', link: '/publicar-libro', tone: 'publish' },
     { label: 'Explorar catalogo', description: 'Encuentra tu siguiente lectura', icon: 'explore', link: '/catalogo', tone: 'catalog' },
     { label: 'Ver el estante', description: 'Ahí se prestan y se devuelven los libros', icon: 'inventory_2', link: '/catalogo', tone: 'proposals' },
     { label: 'Editar perfil', description: 'Actualiza tus datos', icon: 'manage_accounts', link: '/perfil', tone: 'profile' }

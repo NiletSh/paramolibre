@@ -5,14 +5,6 @@
       <h1>Biblioteca de la escuela</h1>
       <p>{{ totalResults }} libros con su lugar en el estante.</p>
     </div>
-    <a class="btn-publish-catalog" routerLink="/publicar-libro" *ngIf="isLoggedIn">
-      <span class="material-icons">add</span>
-      Publicar libro
-    </a>
-    <a class="btn-publish-catalog btn-publish-guest" routerLink="/auth/login" [queryParams]="{ returnUrl: 'publicar-libro', reason: 'Debes iniciar sesión para publicar un libro.' }" *ngIf="!isLoggedIn">
-      <span class="material-icons">login</span>
-      Inicia sesión para publicar
-    </a>
   </header>
 
   <div class="search-bar">
@@ -123,12 +115,6 @@
       <button class="btn-clear" (click)="clearFilters()">
         Limpiar filtros
       </button>
-      <a class="btn-empty-publish" routerLink="/publicar-libro" *ngIf="isLoggedIn">
-        Publicar un libro
-      </a>
-      <a class="btn-empty-publish" routerLink="/auth/login" [queryParams]="{ returnUrl: 'publicar-libro', reason: 'Debes iniciar sesión para publicar un libro.' }" *ngIf="!isLoggedIn">
-        Inicia sesión para publicar
-      </a>
     </div>
   </ng-template>
 

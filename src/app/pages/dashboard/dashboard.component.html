@@ -3,7 +3,7 @@
     <div class="hero-content">
       <span class="eyebrow">Mi espacio</span>
       <h1>Hola, {{ userName }}</h1>
-      <p>Aquí ves tus libros publicados y las lecturas que el estante ya registró.</p>
+      <p>Aquí ves las lecturas que el estante ya registró.</p>
     </div>
 
   </header>
@@ -60,39 +60,6 @@
   </section>
 
   <div class="dash-content">
-    <section class="dash-section books-section">
-      <div class="section-header">
-        <div>
-          <span class="section-kicker">Biblioteca</span>
-          <h2>Mis libros publicados</h2>
-        </div>
-        <a routerLink="/catalogo">Ver catálogo</a>
-      </div>
-
-      <div class="books-empty" *ngIf="!loading && recentBooks.length === 0">
-        <span class="material-icons">menu_book</span>
-        <h3>Todavía no publicas un libro</h3>
-        <p>Suelta una historia para que otra persona la encuentre en el catálogo.</p>
-        <a routerLink="/publicar-libro">Publicar mi primer libro</a>
-      </div>
-
-      <div class="books-grid" *ngIf="recentBooks.length > 0">
-        <article class="book-card" *ngFor="let book of recentBooks; let i = index" [style.animation-delay]="0.24 + i * 0.08 + 's'">
-          <div class="book-cover" [style.background]="book.cover">
-            <span class="material-icons" *ngIf="!book.imageUrl">auto_stories</span>
-            <span class="book-status" [class]="book.status">{{ getStatusLabel(book.status) }}</span>
-          </div>
-          <div class="book-card-body">
-            <h3>{{ book.title }}</h3>
-            <p class="book-author">{{ book.author }}</p>
-            <a class="btn-details" [routerLink]="['/libro', book.id]">
-              <span class="material-icons">visibility</span>
-              Ver detalles
-            </a>
-          </div>
-        </article>
-      </div>
-    </section>
 
     <div class="dash-side">
       <section class="dash-section actions-section">
@@ -129,7 +96,7 @@
         </div>
 
         <div class="activity-empty" *ngIf="!loading && activities.length === 0">
-          <p>Cuando publiques un libro o el estante registre un préstamo, el movimiento queda aquí.</p>
+          <p>Cuando el estante registre un préstamo, el movimiento queda aquí.</p>
         </div>
 
         <div class="activity-list" *ngIf="activities.length > 0">
