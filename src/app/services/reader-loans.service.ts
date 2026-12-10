@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
-import { findSchoolBook } from '../data/school-collection';
 
 export interface ReaderLoan {
   bookId: string;
@@ -89,12 +88,11 @@ export class ReaderLoansService {
       const bookId = itemKey.slice('pl_loan_'.length);
       if (known.has(bookId)) continue;
       const old = this.parseOne(localStorage.getItem(itemKey));
-      const school = findSchoolBook(bookId);
       stored.push({
         bookId,
-        title: old.title || school?.title || 'Libro en préstamo',
-        author: old.author || school?.author || '',
-        slot: old.slot || school?.location || '',
+        title: old.title || 'Libro en préstamo',
+        author: old.author || '',
+        slot: old.slot || '',
         mode: old.mode === 'virtual' ? 'virtual' : 'fisico',
         until: old.until || ''
       });

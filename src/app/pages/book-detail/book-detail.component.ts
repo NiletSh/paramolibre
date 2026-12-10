@@ -8,7 +8,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { BookService } from '../../services/book';
 import { AuthService } from '../../core/services/auth.service';
 import { Book } from '../../models/book';
-import { LOAN_DAYS, findSchoolBook, slotLabel } from '../../data/school-collection';
+import { LOAN_DAYS, slotLabel } from '../../data/school-collection';
 import { ReaderLoansService } from '../../services/reader-loans.service';
 
 interface BookDetail {
@@ -127,15 +127,7 @@ export class BookDetailComponent implements OnInit, OnDestroy {
         this.notFound = false;
       },
       error: () => {
-        const school = findSchoolBook(idParam);
-        if (!school) {
-          this.notFound = true;
-          return;
-        }
-        this.book = this.toBookDetail(school);
-        this.loanMode = this.loans.find(school.id ?? '')?.mode || null;
-        this.canEditBook = false;
-        this.notFound = false;
+        this.notFound = true;
       }
     });
   }

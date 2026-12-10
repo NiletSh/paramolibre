@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { BookService } from '../../services/book';
 import { AuthService } from '../../core/services/auth.service';
 import { Book, BOOK_CATEGORIES, BOOK_CONDITIONS } from '../../models/book';
-import { SCHOOL_BOOKS, slotLabel } from '../../data/school-collection';
+import { slotLabel } from '../../data/school-collection';
 
 interface CatalogBook {
   id: string | number;
@@ -130,12 +130,11 @@ export class CatalogComponent implements OnInit {
     this.loading = true;
     this.bookService.getBooks({ limit: 100 }).subscribe({
       next: (books) => {
-        const extras = books.filter((book) => !SCHOOL_BOOKS.some((school) => school.title === book.title));
-        this.allBooks = [...SCHOOL_BOOKS, ...extras].map((book, index) => this.toCatalogBook(book, index));
+        this.allBooks = books.map((book, index) => this.toCatalogBook(book, index));
         this.loading = false;
       },
       error: () => {
-        this.allBooks = SCHOOL_BOOKS.map((book, index) => this.toCatalogBook(book, index));
+        this.allBooks = [];
         this.loading = false;
       }
     });
