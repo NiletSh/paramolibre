@@ -86,16 +86,86 @@
 
   <div class="admin-grid" *ngIf="!loading">
     <section class="panel">
-      <h2>Libros publicados</h2>
-      <p class="empty" *ngIf="!libros.length">Nadie ha publicado un libro.</p>
+      <h2>Alta de libro</h2>
+      <p class="admin-error" *ngIf="errorLibros">{{ errorLibros }}</p>
+      <p class="book-success" *ngIf="mensajeLibros">{{ mensajeLibros }}</p>
+      <form class="book-form" (ngSubmit)="darDeAltaLibro()">
+        <label>
+          Título
+          <input
+            name="title"
+            [(ngModel)]="nuevoLibro.title"
+            required
+            minlength="3"
+            maxlength="100"
+            placeholder="Título del libro">
+        </label>
+        <label>
+          Autor
+          <input
+            name="author"
+            [(ngModel)]="nuevoLibro.author"
+            required
+            minlength="2"
+            maxlength="100"
+            placeholder="Nombre del autor">
+        </label>
+        <div class="book-form-row">
+          <label>
+            Categoría
+            <select name="category" [(ngModel)]="nuevoLibro.category" required>
+              <option *ngFor="let categoria of categorias" [value]="categoria">{{ categoria }}</option>
+            </select>
+          </label>
+          <label>
+            Estado físico
+            <select name="condition" [(ngModel)]="nuevoLibro.condition" required>
+              <option *ngFor="let condicion of condiciones" [value]="condicion.value">{{ condicion.label }}</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          Descripción
+          <textarea
+            name="description"
+            [(ngModel)]="nuevoLibro.description"
+            required
+            minlength="20"
+            maxlength="1000"
+            rows="4"
+            placeholder="Describe brevemente el libro"></textarea>
+        </label>
+        <label>
+          Portada (opcional, JPG/PNG/WEBP, máximo 5 MB)
+          <input type="file" accept="image/jpeg,image/png,image/webp" (change)="seleccionarPortada($event)">
+        </label>
+        <button class="book-action" type="submit" [disabled]="creandoLibro">
+          {{ creandoLibro ? 'Guardando…' : 'Dar de alta libro' }}
+        </button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Administrar libros</h2>
+      <p class="empty" *ngIf="!libros.length">No hay libros activos.</p>
       <ul class="plain" *ngIf="libros.length">
         <li *ngFor="let book of libros">
-          <a [routerLink]="['/libro', book.id]">{{ book.titulo }}</a>
-          <span>{{ book.dueno }} · {{ book.autor }} · {{ estadoLibro(book.estado) }}</span>
-          <time>{{ formatWhen(book.fecha) }}</time>
+          <div class="book-row">
+            <div class="book-copy">
+              <a [routerLink]="['/libro', book.id]">{{ book.titulo }}</a>
+              <span>{{ book.dueno }} · {{ book.autor }} · {{ estadoLibro(book.estado) }}</span>
+              <time>{{ formatWhen(book.fecha) }}</time>
+            </div>
+            <button
+              class="book-action book-action-danger"
+              type="button"
+              [disabled]="eliminandoLibroId !== null"
+              (click)="darDeBajaLibro(book)">
+              {{ eliminandoLibroId === book.id ? 'Dando de baja…' : 'Dar de baja' }}
+            </button>
+          </div>
         </li>
       </ul>
     </section>
-
   </div>
 </section>

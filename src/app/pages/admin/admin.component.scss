@@ -189,6 +189,82 @@
   text-decoration: none;
 }
 
+.book-form {
+  display: grid;
+  gap: 12px;
+}
+
+.book-form label {
+  display: grid;
+  gap: 5px;
+  color: #5E6844;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.book-form input,
+.book-form select,
+.book-form textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid rgba(138, 63, 42, 0.28);
+  border-radius: 9px;
+  background: #fffef8;
+  color: #352C25;
+  font: inherit;
+}
+
+.book-form textarea {
+  resize: vertical;
+}
+
+.book-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.book-action {
+  justify-self: start;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #5E6844;
+  color: #fff;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.book-action:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.book-action-danger {
+  flex: 0 0 auto;
+  align-self: center;
+  background: #8A3F2A;
+}
+
+.book-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.book-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.book-success {
+  margin: 0 0 12px;
+  color: #3F6B36;
+}
+
 .feed span,
 .plain span,
 .feed time,
@@ -230,5 +306,18 @@ th {
 
   .admin-page {
     padding: 18px 14px 36px;
+  }
+
+  .book-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .book-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .book-action-danger {
+    align-self: flex-start;
   }
 }
