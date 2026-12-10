@@ -115,10 +115,10 @@ exports.createBook = async (req, res) => {
       location,
     } = req.body;
 
-    if (!title || !author || (!category_id && !category) || (!condition_status && !condition)) {
+    if (!title || !author || (!category_id && !category)) {
       return res.status(400).json({
         success: false,
-        message: 'Los campos titulo, autor, categoria y estado son obligatorios'
+        message: 'Los campos titulo, autor y categoria son obligatorios'
       });
     }
 

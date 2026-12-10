@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { BookService } from '../../services/book';
-import { BOOK_CATEGORIES, BOOK_CONDITIONS, Book, SHELF_LOCATION } from '../../models/book';
+import { BOOK_CATEGORIES, Book, SHELF_LOCATION } from '../../models/book';
 import {
   AdminActivityItem,
   AdminBookRow,
@@ -28,13 +28,11 @@ export class AdminComponent implements OnInit, OnDestroy {
   usuarios: AdminUserRow[] = [];
   libros: AdminBookRow[] = [];
   readonly categorias = BOOK_CATEGORIES;
-  readonly condiciones = BOOK_CONDITIONS;
   readonly shelfLocation = SHELF_LOCATION;
   nuevoLibro = {
     title: '',
     author: '',
     category: BOOK_CATEGORIES[0],
-    condition: BOOK_CONDITIONS[2].value,
     description: ''
   };
   portada: File | null = null;
@@ -145,11 +143,10 @@ export class AdminComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const book: Omit<Book, 'id' | 'createdAt'> = {
+    const book = {
       title,
       author,
       category: this.nuevoLibro.category,
-      condition: this.nuevoLibro.condition,
       description,
       location: this.shelfLocation
     };
@@ -161,7 +158,6 @@ export class AdminComponent implements OnInit, OnDestroy {
           title: '',
           author: '',
           category: BOOK_CATEGORIES[0],
-          condition: BOOK_CONDITIONS[2].value,
           description: ''
         };
         this.portada = null;

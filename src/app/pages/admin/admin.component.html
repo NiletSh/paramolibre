@@ -110,20 +110,12 @@
             maxlength="100"
             placeholder="Nombre del autor">
         </label>
-        <div class="book-form-row">
-          <label>
-            Categoría
-            <select name="category" [(ngModel)]="nuevoLibro.category" required>
-              <option *ngFor="let categoria of categorias" [value]="categoria">{{ categoria }}</option>
-            </select>
-          </label>
-          <label>
-            Estado físico
-            <select name="condition" [(ngModel)]="nuevoLibro.condition" required>
-              <option *ngFor="let condicion of condiciones" [value]="condicion.value">{{ condicion.label }}</option>
-            </select>
-          </label>
-        </div>
+        <label>
+          Categoría
+          <select name="category" [(ngModel)]="nuevoLibro.category" required>
+            <option *ngFor="let categoria of categorias" [value]="categoria">{{ categoria }}</option>
+          </select>
+        </label>
         <label>
           Descripción
           <textarea

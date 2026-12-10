@@ -81,13 +81,16 @@ export class BookService {
     );
   }
 
-  addBook(book: Omit<Book, 'id' | 'createdAt'>, file?: File | null): Observable<Book> {
+  addBook(
+    book: Omit<Book, 'id' | 'createdAt' | 'condition'> & Partial<Pick<Book, 'condition'>>,
+    file?: File | null
+  ): Observable<Book> {
     const formData = new FormData();
     formData.append('title', book.title);
     formData.append('author', book.author);
     formData.append('description', book.description || '');
     formData.append('category', book.category || 'Otros');
-    formData.append('condition', book.condition || 'good');
+    if (book.condition) formData.append('condition', book.condition);
     formData.append('location', book.location || SHELF_LOCATION);
 
     if (file) {
