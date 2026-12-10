@@ -24,6 +24,7 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
   draft = '';
   sending = false;
   error = '';
+  pendingError = '';
   result: EvaluateResponse | null = null;
   answeredBefore = 0;
 
@@ -49,6 +50,7 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
     this.userSub = this.auth.currentUser$.subscribe((user) => {
       if (!user) {
         this.pending = [];
+        this.pendingError = '';
         this.open = false;
         return;
       }
@@ -120,11 +122,12 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
     this.library40.getPendingSessions().subscribe({
       next: (sessions) => {
         this.pending = sessions;
+        this.pendingError = '';
         if (!sessions.length) this.dismissed = false;
       },
-      error: (error: unknown) => {
+      error: () => {
         this.pending = [];
-        console.error('Failed to load pending reading sessions', error);
+        this.pendingError = 'No se pudieron cargar las lecturas pendientes. Revisa tu conexión e inténtalo de nuevo.';
       }
     });
   }
