@@ -159,6 +159,11 @@ export class BookService {
   private normalizeAssetUrl(url?: string | null): string {
     if (!url) return '';
     if (/^(https?:|data:|assets\/)/.test(url)) return url;
-    return url.startsWith('/') ? url : `/${url}`;
+    const path = url.startsWith('/') ? url : `/${url}`;
+    if (path.startsWith('/api/') || path.startsWith('/uploads/')) {
+      const apiOrigin = new URL(environment.apiUrl, window.location.origin).origin;
+      return new URL(path, apiOrigin).toString();
+    }
+    return path;
   }
 }
