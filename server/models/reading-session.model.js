@@ -11,7 +11,6 @@ function normalize(row) {
     returned_at: row.returned_at,
     reading_duration_minutes: row.reading_duration_minutes == null ? null : Number(row.reading_duration_minutes),
     comprehension_status: row.comprehension_status,
-    comprehension_questions_skipped: Number(row.comprehension_questions_skipped || 0),
     comprehension_questions_answered: Number(row.comprehension_questions_answered || 0),
     comprehension_score: row.comprehension_score == null ? null : Number(row.comprehension_score),
     ai_qualitative_summary: row.ai_qualitative_summary || null,
@@ -146,16 +145,6 @@ class ReadingSession {
     return ReadingSession.findById(id);
   }
 
-  static async getSkipStatus(userId) {
-    const [rows] = await db.execute(
-      'SELECT comprehension_skips_used FROM usuarios WHERE id = ? LIMIT 1',
-      [userId]
-    );
-    if (!rows[0]) throw httpError('Usuario no encontrado', 404);
-    const used = Math.min(2, Number(rows[0].comprehension_skips_used || 0));
-    return { skips_used: used, skips_remaining: 2 - used };
-  }
-
   static async recordAnswers({ sessionId, userId, answeredQuestions, answers }) {
     const targetCount = Number(answeredQuestions);
     if (!Number.isInteger(targetCount) || targetCount < 0 || targetCount > 2) {
@@ -168,8 +157,7 @@ class ReadingSession {
       await connection.beginTransaction();
       transactionStarted = true;
       const [rows] = await connection.execute(
-        `SELECT comprehension_status, comprehension_questions_answered,
-                comprehension_questions_skipped, comprehension_answers
+        `SELECT comprehension_status, comprehension_questions_answered, comprehension_answers
          FROM reading_sessions
          WHERE id = ? AND user_id = ?
          FOR UPDATE`,
@@ -181,10 +169,6 @@ class ReadingSession {
       }
 
       const currentCount = Number(rows[0].comprehension_questions_answered || 0);
-      const skippedCount = Number(rows[0].comprehension_questions_skipped || 0);
-      if (targetCount + skippedCount > 2) {
-        throw httpError('La conversación ya resolvió las dos preguntas de esta lectura', 409);
-      }
       if (targetCount < currentCount) {
         throw httpError('La conversación ya avanzó; actualiza la página para continuar', 409);
       }
@@ -232,87 +216,6 @@ class ReadingSession {
     }
   }
 
-  static async skipQuestion({ sessionId, userId, answeredQuestions }) {
-    const answered = Number(answeredQuestions);
-    if (!Number.isInteger(answered) || answered < 0 || answered > 2) {
-      throw httpError('answered_questions debe ser un entero entre 0 y 2', 400);
-    }
-    if (answered >= 2) {
-      throw httpError('Ya no quedan preguntas por responder u omitir en esta lectura', 409);
-    }
-
-    const connection = await db.getConnection();
-    let transactionStarted = false;
-    try {
-      await connection.beginTransaction();
-      transactionStarted = true;
-
-      const [users] = await connection.execute(
-        'SELECT comprehension_skips_used FROM usuarios WHERE id = ? FOR UPDATE',
-        [userId]
-      );
-      if (!users[0]) throw httpError('Usuario no encontrado', 404);
-
-      const skipsUsed = Number(users[0].comprehension_skips_used || 0);
-      if (skipsUsed >= 2) {
-        throw httpError('Ya utilizaste tus dos oportunidades para omitir preguntas. Responde esta para continuar.', 409);
-      }
-
-      let sessionSkipped = 0;
-      let omitted = false;
-      if (sessionId) {
-        const [sessions] = await connection.execute(
-          `SELECT comprehension_status, comprehension_questions_skipped, comprehension_questions_answered
-           FROM reading_sessions
-           WHERE id = ? AND user_id = ?
-           FOR UPDATE`,
-          [sessionId, userId]
-        );
-        if (!sessions[0]) throw httpError('Sesión de lectura no encontrada', 404);
-        if (sessions[0].comprehension_status !== 'PENDIENTE_VALIDACION') {
-          throw httpError('Esta lectura ya no está pendiente de conversación', 409);
-        }
-
-        sessionSkipped = Number(sessions[0].comprehension_questions_skipped || 0);
-        const sessionAnswered = Number(sessions[0].comprehension_questions_answered || 0);
-        if (answered !== sessionAnswered) {
-          throw httpError('La conversación ya avanzó; actualiza la página para continuar', 409);
-        }
-        if (answered + sessionSkipped >= 2) {
-          throw httpError('Ya no quedan preguntas por responder u omitir en esta lectura', 409);
-        }
-        sessionSkipped += 1;
-        omitted = sessionSkipped === 2;
-        await connection.execute(
-          `UPDATE reading_sessions
-           SET comprehension_questions_skipped = ?,
-               comprehension_status = ?
-           WHERE id = ?`,
-          [sessionSkipped, omitted ? 'OMITIDO' : 'PENDIENTE_VALIDACION', sessionId]
-        );
-      }
-
-      const nextSkipsUsed = skipsUsed + 1;
-      await connection.execute(
-        'UPDATE usuarios SET comprehension_skips_used = ? WHERE id = ?',
-        [nextSkipsUsed, userId]
-      );
-      await connection.commit();
-      transactionStarted = false;
-
-      return {
-        skips_used: nextSkipsUsed,
-        skips_remaining: 2 - nextSkipsUsed,
-        questions_skipped: sessionSkipped,
-        omitted
-      };
-    } catch (error) {
-      if (transactionStarted) await connection.rollback();
-      throw error;
-    } finally {
-      connection.release();
-    }
-  }
 }
 
 module.exports = ReadingSession;

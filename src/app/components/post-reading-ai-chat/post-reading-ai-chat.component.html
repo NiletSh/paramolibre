@@ -43,24 +43,12 @@
       (keydown.enter)="onEnter($event)"
       placeholder="Responde con lo que sí se te quedó"></textarea>
     <button type="submit" class="primary" [disabled]="sending || !draft.trim()">Enviar</button>
-    <button
-      type="button"
-      class="quiet"
-      *ngIf="!result"
-      [disabled]="sending || skipStatusLoading || (skipStatusLoaded && skipsRemaining === 0) || answeredBefore + userTurns + skippedQuestions >= 2"
-      (click)="skipQuestion()">
-      {{ skipStatusLoaded ? 'Omitir (' + skipsRemaining + ')' : 'Omitir' }}
-    </button>
   </form>
-  <p class="skip-note" *ngIf="!skipStatusLoading && !skipStatusError && skipsRemaining === 0 && !result">
-    Ya usaste tus dos omisiones. Responde esta pregunta para continuar.
-  </p>
-  <p class="error" *ngIf="skipStatusError">{{ skipStatusError }}</p>
 
   <article class="achievement" *ngIf="result">
-    <p class="invite-kicker">{{ result.omitted ? 'Lectura cerrada' : 'Lectura registrada' }}</p>
-    <h3 *ngIf="!result.omitted">+{{ result.points_awarded || 0 }} puntos de lector</h3>
-    <p class="score" *ngIf="!result.omitted">Comprensión {{ result.comprehension_score }}/100</p>
+    <p class="invite-kicker">Lectura registrada</p>
+    <h3>+{{ result.points_awarded || 0 }} puntos de lector</h3>
+    <p class="score">Comprensión {{ result.comprehension_score }}/100</p>
     <p>{{ result.ai_qualitative_summary }}</p>
     <p class="offline" *ngIf="result.provider === 'offline'">
       Estimación local. Para el análisis del modelo agrega LLM_API_KEY en server/.env.

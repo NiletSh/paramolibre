@@ -27,11 +27,6 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
   pendingError = '';
   result: EvaluateResponse | null = null;
   answeredBefore = 0;
-  skippedQuestions = 0;
-  skipsRemaining = 0;
-  skipStatusLoading = true;
-  skipStatusLoaded = false;
-  skipStatusError = '';
 
   private userSub?: Subscription;
   private returnSub?: Subscription;
@@ -57,13 +52,9 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
         this.pending = [];
         this.pendingError = '';
         this.open = false;
-        this.skipsRemaining = 0;
-        this.skipStatusLoading = false;
-        this.skipStatusLoaded = false;
         return;
       }
       this.loadPending();
-      this.loadSkipStatus();
     });
   }
 
@@ -87,7 +78,7 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
   }
 
   get questionLabel(): string {
-    return `Pregunta ${Math.min(this.answeredBefore + this.userTurns + this.skippedQuestions + 1, 2)} de 2`;
+    return `Pregunta ${Math.min(this.answeredBefore + this.userTurns + 1, 2)} de 2`;
   }
 
   start(session: ReadingSession): void {
@@ -97,7 +88,6 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
     this.error = '';
     this.draft = '';
     this.answeredBefore = Number(session.comprehension_questions_answered || 0);
-    this.skippedQuestions = Number(session.comprehension_questions_skipped || 0);
     this.open = true;
     this.ask();
   }
@@ -122,58 +112,10 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
 
   send(): void {
     const text = this.draft.trim();
-    if (!text || this.sending || this.result || this.answeredBefore + this.userTurns + this.skippedQuestions >= 2) return;
+    if (!text || this.sending || this.result || this.answeredBefore + this.userTurns >= 2) return;
     this.draft = '';
     this.messages = [...this.messages, { role: 'user', content: text }];
     this.ask();
-  }
-
-  skipQuestion(): void {
-    if (!this.active || this.sending || this.result || this.skipStatusLoading) return;
-    if (this.skipStatusLoaded && this.skipsRemaining < 1) return;
-    if (this.answeredBefore + this.userTurns + this.skippedQuestions >= 2) return;
-
-    this.sending = true;
-    this.error = '';
-    const request = {
-      session_id: this.active.id,
-      answered_questions: this.answeredBefore + this.userTurns
-    };
-    this.library40.skipQuestion(request).subscribe({
-      next: (response) => {
-        this.sending = false;
-        this.skipsRemaining = response.skips_remaining;
-        this.skipStatusLoaded = true;
-        this.skipStatusError = '';
-        this.skippedQuestions += 1;
-
-        if (response.omitted) {
-          this.result = {
-            done: true,
-            omitted: true,
-            provider: 'stored',
-            reply: null,
-            ai_qualitative_summary: 'Omitiste las dos preguntas de esta lectura. Quedó registrada sin puntaje.',
-            points_awarded: 0
-          };
-          return;
-        }
-
-        this.messages = [
-          ...this.messages,
-          { role: 'assistant', content: 'Está bien, seguimos con otra pregunta del libro.' }
-        ];
-        this.ask();
-      },
-      error: (error: { error?: { message?: string } }) => {
-        this.sending = false;
-        this.error = error?.error?.message || 'No se pudo omitir esta pregunta.';
-        if (error?.error?.message?.includes('dos oportunidades')) {
-          this.skipsRemaining = 0;
-          this.skipStatusLoaded = true;
-        }
-      }
-    });
   }
 
   private loadPending(): void {
@@ -186,24 +128,6 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
       error: () => {
         this.pending = [];
         this.pendingError = 'No se pudieron cargar las lecturas pendientes. Revisa tu conexión e inténtalo de nuevo.';
-      }
-    });
-  }
-
-  private loadSkipStatus(): void {
-    this.skipStatusLoading = true;
-    this.skipStatusLoaded = false;
-    this.skipStatusError = '';
-    this.library40.getSkipStatus().subscribe({
-      next: (status) => {
-        this.skipsRemaining = status.skips_remaining;
-        this.skipStatusLoading = false;
-        this.skipStatusLoaded = true;
-      },
-      error: () => {
-        this.skipStatusLoading = false;
-        this.skipStatusLoaded = false;
-        this.skipStatusError = 'No se pudo consultar cuántas omisiones te quedan.';
       }
     });
   }

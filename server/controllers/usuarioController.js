@@ -511,14 +511,12 @@ const usuarioController = {
       const readingLabels = {
         EN_CURSO: (title) => `Tienes "${title}" en préstamo`,
         PENDIENTE_VALIDACION: (title) => `Devolviste "${title}". Falta la conversación de cierre`,
-        VALIDADO: (title) => `Cerraste la lectura de "${title}"`,
-        OMITIDO: (title) => `La lectura de "${title}" quedó sin validar`
+        VALIDADO: (title) => `Cerraste la lectura de "${title}"`
       };
       const readingIcons = {
         EN_CURSO: 'menu_book',
         PENDIENTE_VALIDACION: 'forum',
-        VALIDADO: 'verified',
-        OMITIDO: 'hourglass_disabled'
+        VALIDADO: 'verified'
       };
 
       const activities = activityRows.map((activity) => {

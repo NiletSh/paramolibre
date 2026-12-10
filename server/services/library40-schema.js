@@ -6,13 +6,8 @@ const BOOK_COLUMNS = [
   ['lexical_complexity', "ENUM('BASICO','INTERMEDIO','AVANZADO') NULL"]
 ];
 
-const USER_COLUMNS = [
-  ['comprehension_skips_used', 'TINYINT UNSIGNED NOT NULL DEFAULT 0']
-];
-
 const READING_SESSION_COLUMNS = [
   ['reading_mode', "ENUM('fisico','virtual') NOT NULL DEFAULT 'fisico'"],
-  ['comprehension_questions_skipped', 'TINYINT UNSIGNED NOT NULL DEFAULT 0'],
   ['comprehension_questions_answered', 'TINYINT UNSIGNED NOT NULL DEFAULT 0'],
   ['comprehension_answers', 'LONGTEXT NULL']
 ];
@@ -47,15 +42,6 @@ async function ensureLibrary40Schema(pool) {
     }
   }
 
-  for (const [name, definition] of USER_COLUMNS) {
-    if (await columnExists(pool, 'usuarios', name)) continue;
-    try {
-      await pool.query(`ALTER TABLE usuarios ADD COLUMN ${name} ${definition}`);
-    } catch (error) {
-      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
-    }
-  }
-
   if (!(await indexExists(pool, 'libros', 'idx_libros_slot'))) {
     try {
       await pool.query('CREATE INDEX idx_libros_slot ON libros (shelf_slot_location)');
@@ -73,8 +59,7 @@ async function ensureLibrary40Schema(pool) {
       checked_out_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       returned_at TIMESTAMP NULL DEFAULT NULL,
       reading_duration_minutes INT UNSIGNED NULL,
-      comprehension_status ENUM('EN_CURSO', 'PENDIENTE_VALIDACION', 'VALIDADO', 'OMITIDO') NOT NULL DEFAULT 'EN_CURSO',
-      comprehension_questions_skipped TINYINT UNSIGNED NOT NULL DEFAULT 0,
+      comprehension_status ENUM('EN_CURSO', 'PENDIENTE_VALIDACION', 'VALIDADO') NOT NULL DEFAULT 'EN_CURSO',
       comprehension_questions_answered TINYINT UNSIGNED NOT NULL DEFAULT 0,
       comprehension_answers LONGTEXT NULL,
       comprehension_score TINYINT UNSIGNED NULL,

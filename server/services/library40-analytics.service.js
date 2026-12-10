@@ -81,8 +81,7 @@ async function loadKpis() {
     SELECT
       SUM(CASE WHEN comprehension_status IN ('PENDIENTE_VALIDACION', 'VALIDADO') THEN 1 ELSE 0 END) AS finished_count,
       SUM(CASE
-            WHEN comprehension_status = 'OMITIDO'
-              OR (comprehension_status = 'EN_CURSO' AND checked_out_at < NOW() - INTERVAL 21 DAY)
+            WHEN comprehension_status = 'EN_CURSO' AND checked_out_at < NOW() - INTERVAL 21 DAY
             THEN 1 ELSE 0
           END) AS abandoned_count,
       SUM(CASE

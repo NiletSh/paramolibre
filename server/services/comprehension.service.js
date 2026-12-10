@@ -10,10 +10,10 @@ Reglas de la conversación:
 - Usa la descripción como contexto; no inventes personajes, escenas ni hechos que no aparezcan ahí. Si no hay suficiente contexto, formula una pregunta abierta sobre la experiencia del lector con este título.
 - Cada pregunta cabe en una o dos frases. No agregues una tercera pregunta.
 - Si quedan preguntas por resolver, responde únicamente con la siguiente pregunta, en texto plano, sin listas ni preámbulo.
-- Cuando las 2 preguntas estén respondidas u omitidas, no hagas otra pregunta. Responde únicamente con un JSON válido, sin markdown, con esta forma exacta:
+- Cuando las 2 preguntas estén respondidas, no hagas otra pregunta. Responde únicamente con un JSON válido, sin markdown, con esta forma exacta:
 {"comprehension_score":0,"ai_qualitative_summary":"...","points_awarded":0}
 - comprehension_score es un entero de 0 a 100. Mide asimilación: matices, relación de ideas y honestidad, no memorización literal.
-- Evalúa únicamente las respuestas recibidas; no penalices por una pregunta omitida.
+- Evalúa únicamente las respuestas recibidas.
 - ai_qualitative_summary son 2 o 3 frases en español, cálidas y concretas, sin nombre del lector.
 - points_awarded es un entero de 0 a 50, cercano a la mitad del score.`;
 
@@ -121,17 +121,15 @@ async function evaluateComprehension({ sessionId, userId, title, author, answere
     { role: 'assistant', content: entry.question || `Pregunta ${index + 1} sobre "${bookTitle}".` },
     { role: 'user', content: entry.answer }
   ]);
-  const questionsSkipped = Number(session.comprehension_questions_skipped || 0);
-  const questionsResolved = userTurns + questionsSkipped;
-  const isFinal = questionsResolved >= 2;
+  const isFinal = userTurns >= 2;
   const system = `${SOCRATIC_PROMPT}
 
 Libro: "${bookTitle}"${bookAuthor ? ` de ${bookAuthor}` : ''}.
 Descripción del libro: ${bookDescription || 'No disponible'}.
-El lector respondió ${userTurns} preguntas y omitió ${questionsSkipped}; ${questionsResolved} de 2 están resueltas.
+El lector respondió ${userTurns} de 2 preguntas.
 ${isFinal
     ? 'Este es el último turno. Responde solo con el JSON pedido.'
-    : `Haz la pregunta ${questionsResolved + 1} de 2. Responde solo con la pregunta, en texto plano.`}`;
+    : `Haz la pregunta ${userTurns + 1} de 2. Responde solo con la pregunta, en texto plano.`}`;
 
   const completion = await complete({
     system,
@@ -142,14 +140,14 @@ ${isFinal
 
   if (!isFinal) {
     const reply = looksLikeJson(completion.text)
-      ? offlineQuestion(questionsResolved, bookTitle, bookDescription)
+      ? offlineQuestion(userTurns, bookTitle, bookDescription)
       : String(completion.text).trim();
     return {
       done: false,
       provider: completion.provider,
       reply,
-      questions_asked: questionsResolved,
-      questions_remaining: 2 - questionsResolved,
+      questions_asked: userTurns,
+      questions_remaining: 2 - userTurns,
       session_id: session.id
     };
   }

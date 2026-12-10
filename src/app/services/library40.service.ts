@@ -5,11 +5,9 @@ import { environment } from '../../environments/environment';
 import {
   EvaluateRequest,
   EvaluateResponse,
-  ComprehensionSkipStatus,
   Library40Overview,
   ReaderCapital,
-  ReadingSession,
-  SkipQuestionResponse
+  ReadingSession
 } from '../models/library40.model';
 
 @Injectable({
@@ -61,11 +59,4 @@ export class Library40Service {
     return this.http.post<EvaluateResponse>(`${environment.apiUrl}/comprehension/evaluate`, body);
   }
 
-  getSkipStatus(): Observable<ComprehensionSkipStatus> {
-    return this.http.get<ComprehensionSkipStatus>(`${environment.apiUrl}/comprehension/skip-status`);
-  }
-
-  skipQuestion(body: { session_id?: number; answered_questions: number }): Observable<SkipQuestionResponse> {
-    return this.http.post<SkipQuestionResponse>(`${environment.apiUrl}/comprehension/skip`, body);
-  }
 }

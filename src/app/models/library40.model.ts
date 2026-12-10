@@ -1,6 +1,6 @@
 export type PhysicalCondition = 'OPTIMO' | 'DESGASTE' | 'REPARACION';
 export type LexicalComplexity = 'BASICO' | 'INTERMEDIO' | 'AVANZADO';
-export type ComprehensionStatus = 'EN_CURSO' | 'PENDIENTE_VALIDACION' | 'VALIDADO' | 'OMITIDO';
+export type ComprehensionStatus = 'EN_CURSO' | 'PENDIENTE_VALIDACION' | 'VALIDADO';
 export type SlotPresence = 'present' | 'away' | 'empty';
 
 export interface ReadingSession {
@@ -12,7 +12,6 @@ export interface ReadingSession {
   returned_at: string | null;
   reading_duration_minutes: number | null;
   comprehension_status: ComprehensionStatus;
-  comprehension_questions_skipped?: number;
   comprehension_questions_answered?: number;
   comprehension_score: number | null;
   ai_qualitative_summary: string | null;
@@ -124,7 +123,6 @@ export interface EvaluateRequest {
 
 export interface EvaluateResponse {
   done: boolean;
-  omitted?: boolean;
   provider: 'openai' | 'gemini' | 'offline' | 'stored';
   reply: string | null;
   questions_asked?: number;
@@ -134,14 +132,4 @@ export interface EvaluateResponse {
   points_awarded?: number;
   session?: ReadingSession;
   session_id?: number;
-}
-
-export interface ComprehensionSkipStatus {
-  skips_used: number;
-  skips_remaining: number;
-}
-
-export interface SkipQuestionResponse extends ComprehensionSkipStatus {
-  questions_skipped: number;
-  omitted: boolean;
 }
