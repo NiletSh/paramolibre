@@ -90,7 +90,7 @@ export class BookService {
     formData.append('author', book.author);
     formData.append('description', book.description || '');
     formData.append('category', book.category || 'Otros');
-    if (book.condition) formData.append('condition', book.condition);
+    formData.append('condition', book.condition || 'good');
     formData.append('location', book.location || SHELF_LOCATION);
 
     if (file) {
