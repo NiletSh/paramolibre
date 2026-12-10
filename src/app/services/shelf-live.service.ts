@@ -16,6 +16,7 @@ export interface ShelfLiveState {
   result: string;
   message: string;
   exchangeId: number | null;
+  bookId?: number | null;
 }
 
 export interface ShelfLogEntry {
@@ -44,7 +45,8 @@ const EMPTY: ShelfLiveState = {
   presentes: '1111',
   result: '',
   message: '',
-  exchangeId: null
+  exchangeId: null,
+  bookId: null
 };
 
 @Injectable({ providedIn: 'root' })
@@ -133,7 +135,8 @@ export class ShelfLiveService implements OnDestroy {
       presentes: typeof data.presentes === 'string' ? data.presentes : this.state$.value.presentes,
       result: data.result || this.state$.value.result,
       message: data.message || this.state$.value.message,
-      exchangeId: data.exchangeId ?? this.state$.value.exchangeId
+      exchangeId: data.exchangeId ?? this.state$.value.exchangeId,
+      bookId: data.bookId === undefined ? this.state$.value.bookId : Number(data.bookId) || null
     };
     const previous = this.state$.value;
     this.state$.next(next);
@@ -203,7 +206,7 @@ export class ShelfLiveService implements OnDestroy {
     }
 
     if (data.mov !== undefined && previous.mov !== next.mov) {
-      add('movimiento', next.mov ? 'Hay movimiento frente al estante' : 'El estante quedó quieto', next.mov ? 'Activo' : 'Inactivo');
+      add('movimiento', next.mov ? 'Hay alguien frente al estante' : 'Ya no hay nadie frente al estante', next.mov ? 'Ocupado' : 'Libre');
     }
 
     if (data.oscuro !== undefined && previous.oscuro !== next.oscuro) {

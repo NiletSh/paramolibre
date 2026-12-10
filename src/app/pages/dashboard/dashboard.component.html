@@ -34,7 +34,9 @@
             <strong>{{ loan.title }}</strong>
             <span>{{ loan.mode === 'fisico' ? 'Físico' : 'Virtual' }} · hasta el {{ loanDate(loan.until) }}</span>
           </div>
-          <button type="button" (click)="returnLoan(loan)">Devolver</button>
+          <button type="button" (click)="returnLoan(loan)" [disabled]="returningLoanId === loan.bookId">
+            {{ returningLoanId === loan.bookId ? 'Registrando…' : 'Devolver' }}
+          </button>
         </li>
       </ul>
     </article>

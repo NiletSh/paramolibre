@@ -1,8 +1,20 @@
 const BOOK_COLUMNS = [
   ['rfid_or_sensor_id', 'VARCHAR(64) NULL'],
   ['shelf_slot_location', 'VARCHAR(80) NULL'],
+  ["shelf_presence", "ENUM('present','away') NOT NULL DEFAULT 'present'"],
   ['physical_condition', "ENUM('OPTIMO','DESGASTE','REPARACION') NULL"],
   ['lexical_complexity', "ENUM('BASICO','INTERMEDIO','AVANZADO') NULL"]
+];
+
+const USER_COLUMNS = [
+  ['comprehension_skips_used', 'TINYINT UNSIGNED NOT NULL DEFAULT 0']
+];
+
+const READING_SESSION_COLUMNS = [
+  ['reading_mode', "ENUM('fisico','virtual') NOT NULL DEFAULT 'fisico'"],
+  ['comprehension_questions_skipped', 'TINYINT UNSIGNED NOT NULL DEFAULT 0'],
+  ['comprehension_questions_answered', 'TINYINT UNSIGNED NOT NULL DEFAULT 0'],
+  ['comprehension_answers', 'LONGTEXT NULL']
 ];
 
 async function columnExists(pool, table, column) {
@@ -35,6 +47,15 @@ async function ensureLibrary40Schema(pool) {
     }
   }
 
+  for (const [name, definition] of USER_COLUMNS) {
+    if (await columnExists(pool, 'usuarios', name)) continue;
+    try {
+      await pool.query(`ALTER TABLE usuarios ADD COLUMN ${name} ${definition}`);
+    } catch (error) {
+      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+    }
+  }
+
   if (!(await indexExists(pool, 'libros', 'idx_libros_slot'))) {
     try {
       await pool.query('CREATE INDEX idx_libros_slot ON libros (shelf_slot_location)');
@@ -48,10 +69,14 @@ async function ensureLibrary40Schema(pool) {
       id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
       user_id INT UNSIGNED NOT NULL,
       book_id INT UNSIGNED NOT NULL,
+      reading_mode ENUM('fisico', 'virtual') NOT NULL DEFAULT 'fisico',
       checked_out_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       returned_at TIMESTAMP NULL DEFAULT NULL,
       reading_duration_minutes INT UNSIGNED NULL,
       comprehension_status ENUM('EN_CURSO', 'PENDIENTE_VALIDACION', 'VALIDADO', 'OMITIDO') NOT NULL DEFAULT 'EN_CURSO',
+      comprehension_questions_skipped TINYINT UNSIGNED NOT NULL DEFAULT 0,
+      comprehension_questions_answered TINYINT UNSIGNED NOT NULL DEFAULT 0,
+      comprehension_answers LONGTEXT NULL,
       comprehension_score TINYINT UNSIGNED NULL,
       ai_qualitative_summary TEXT NULL,
       earned_reader_points INT UNSIGNED NOT NULL DEFAULT 0,
@@ -62,6 +87,15 @@ async function ensureLibrary40Schema(pool) {
       INDEX idx_reading_checked_out (checked_out_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  for (const [name, definition] of READING_SESSION_COLUMNS) {
+    if (await columnExists(pool, 'reading_sessions', name)) continue;
+    try {
+      await pool.query(`ALTER TABLE reading_sessions ADD COLUMN ${name} ${definition}`);
+    } catch (error) {
+      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+    }
+  }
 }
 
 module.exports = { ensureLibrary40Schema };

@@ -1,19 +1,19 @@
 const ReadingSession = require('../models/reading-session.model');
-const { complete } = require('./llm.service');
+const { complete, offlineQuestion } = require('./llm.service');
 
 const SOCRATIC_PROMPT = `Eres el compañero de lectura de la Biblioteca Inteligente Páramo Libre.
 Conversas en español, con cercanía y curiosidad. No eres un examinador escolar:
 nada de opciones múltiples, rúbricas visibles, "pregunta 1" ni tono de prueba.
 
 Reglas de la conversación:
-- Haz exactamente 2 preguntas, una por turno, en este orden y sin cambiarlas:
-  1. ¿Qué idea o momento del libro te marcó más y por qué?
-  2. Explícale el conflicto central a alguien que no lo leyó.
-- Cada pregunta cabe en una o dos frases. Puedes nombrar el libro, pero no agregues una tercera pregunta.
-- Si el lector ha respondido menos de 2 veces, responde únicamente con la siguiente de esas preguntas. Sin JSON, sin listas, sin preámbulo.
-- Si el lector ya respondió 2 veces, no hagas otra pregunta. Responde únicamente con un JSON válido, sin markdown, con esta forma exacta:
+- Haz exactamente 2 preguntas distintas, una por turno, relacionadas con la trama, los personajes o las ideas de este libro.
+- Usa la descripción como contexto; no inventes personajes, escenas ni hechos que no aparezcan ahí. Si no hay suficiente contexto, formula una pregunta abierta sobre la experiencia del lector con este título.
+- Cada pregunta cabe en una o dos frases. No agregues una tercera pregunta.
+- Si quedan preguntas por resolver, responde únicamente con la siguiente pregunta, en texto plano, sin listas ni preámbulo.
+- Cuando las 2 preguntas estén respondidas u omitidas, no hagas otra pregunta. Responde únicamente con un JSON válido, sin markdown, con esta forma exacta:
 {"comprehension_score":0,"ai_qualitative_summary":"...","points_awarded":0}
 - comprehension_score es un entero de 0 a 100. Mide asimilación: matices, relación de ideas y honestidad, no memorización literal.
+- Evalúa únicamente las respuestas recibidas; no penalices por una pregunta omitida.
 - ai_qualitative_summary son 2 o 3 frases en español, cálidas y concretas, sin nombre del lector.
 - points_awarded es un entero de 0 a 50, cercano a la mitad del score.`;
 
@@ -68,15 +68,7 @@ function clampPoints(value, score) {
   return Math.max(0, Math.min(50, number));
 }
 
-function fallbackQuestion(userTurns, title) {
-  const questions = [
-    `¿Qué idea o momento de "${title}" te marcó más y por qué?`,
-    'Explícale el conflicto central a alguien que no lo leyó.'
-  ];
-  return questions[Math.min(userTurns, 1)];
-}
-
-async function evaluateComprehension({ sessionId, userId, title, author, messages }) {
+async function evaluateComprehension({ sessionId, userId, title, author, answeredQuestions, messages }) {
   const session = await ReadingSession.findById(sessionId);
   if (!session) throw httpError('Sesión de lectura no encontrada', 404);
   if (Number(session.user_id) !== Number(userId)) {
@@ -101,18 +93,45 @@ async function evaluateComprehension({ sessionId, userId, title, author, message
 
   const bookTitle = session.title || String(title || '').trim();
   const bookAuthor = session.author || String(author || '').trim();
+  const bookDescription = String(session.description || '').trim().slice(0, 4000);
   if (!bookTitle) throw httpError('No se pudo identificar el libro de la sesión', 400);
 
-  const history = sanitizeMessages(messages);
-  const userTurns = history.filter((message) => message.role === 'user').length;
-  const isFinal = userTurns >= 2;
+  const submittedHistory = sanitizeMessages(messages);
+  const submittedAnswers = [];
+  let pendingQuestion = '';
+  for (const message of submittedHistory) {
+    if (message.role === 'assistant') {
+      pendingQuestion = message.content;
+    } else {
+      submittedAnswers.push({ question: pendingQuestion, answer: message.content });
+      pendingQuestion = '';
+    }
+  }
+  const answerCount = answeredQuestions === undefined
+    ? submittedAnswers.length
+    : Number(answeredQuestions);
+  const progress = await ReadingSession.recordAnswers({
+    sessionId,
+    userId,
+    answeredQuestions: answerCount,
+    answers: submittedAnswers
+  });
+  const userTurns = progress.answered_questions;
+  const history = progress.answers.flatMap((entry, index) => [
+    { role: 'assistant', content: entry.question || `Pregunta ${index + 1} sobre "${bookTitle}".` },
+    { role: 'user', content: entry.answer }
+  ]);
+  const questionsSkipped = Number(session.comprehension_questions_skipped || 0);
+  const questionsResolved = userTurns + questionsSkipped;
+  const isFinal = questionsResolved >= 2;
   const system = `${SOCRATIC_PROMPT}
 
 Libro: "${bookTitle}"${bookAuthor ? ` de ${bookAuthor}` : ''}.
-El lector ha respondido ${userTurns} veces.
+Descripción del libro: ${bookDescription || 'No disponible'}.
+El lector respondió ${userTurns} preguntas y omitió ${questionsSkipped}; ${questionsResolved} de 2 están resueltas.
 ${isFinal
     ? 'Este es el último turno. Responde solo con el JSON pedido.'
-    : 'Responde solo con la siguiente pregunta, en texto plano.'}`;
+    : `Haz la pregunta ${questionsResolved + 1} de 2. Responde solo con la pregunta, en texto plano.`}`;
 
   const completion = await complete({
     system,
@@ -123,14 +142,14 @@ ${isFinal
 
   if (!isFinal) {
     const reply = looksLikeJson(completion.text)
-      ? fallbackQuestion(userTurns, bookTitle)
+      ? offlineQuestion(questionsResolved, bookTitle, bookDescription)
       : String(completion.text).trim();
     return {
       done: false,
       provider: completion.provider,
       reply,
-      questions_asked: userTurns,
-      questions_remaining: 2 - userTurns,
+      questions_asked: questionsResolved,
+      questions_remaining: 2 - questionsResolved,
       session_id: session.id
     };
   }

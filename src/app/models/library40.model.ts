@@ -7,15 +7,19 @@ export interface ReadingSession {
   id: number;
   user_id: number;
   book_id: number;
+  reading_mode?: 'fisico' | 'virtual';
   checked_out_at: string;
   returned_at: string | null;
   reading_duration_minutes: number | null;
   comprehension_status: ComprehensionStatus;
+  comprehension_questions_skipped?: number;
+  comprehension_questions_answered?: number;
   comprehension_score: number | null;
   ai_qualitative_summary: string | null;
   earned_reader_points: number;
   title: string | null;
   author: string | null;
+  description?: string | null;
 }
 
 export interface TwinBook {
@@ -114,11 +118,13 @@ export interface EvaluateRequest {
   session_id: number;
   title: string;
   author: string;
+  answered_questions: number;
   messages: ChatTurn[];
 }
 
 export interface EvaluateResponse {
   done: boolean;
+  omitted?: boolean;
   provider: 'openai' | 'gemini' | 'offline' | 'stored';
   reply: string | null;
   questions_asked?: number;
@@ -128,4 +134,14 @@ export interface EvaluateResponse {
   points_awarded?: number;
   session?: ReadingSession;
   session_id?: number;
+}
+
+export interface ComprehensionSkipStatus {
+  skips_used: number;
+  skips_remaining: number;
+}
+
+export interface SkipQuestionResponse extends ComprehensionSkipStatus {
+  questions_skipped: number;
+  omitted: boolean;
 }

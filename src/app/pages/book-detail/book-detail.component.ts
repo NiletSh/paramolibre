@@ -10,6 +10,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { Book } from '../../models/book';
 import { LOAN_DAYS, slotLabel } from '../../data/school-collection';
 import { ReaderLoansService } from '../../services/reader-loans.service';
+import { Library40Service } from '../../services/library40.service';
 
 interface BookDetail {
   id: string | number;
@@ -51,6 +52,8 @@ export class BookDetailComponent implements OnInit, OnDestroy {
   linkedUid = '';
   cardLinked = false;
   savingCard = false;
+  startingLoan = false;
+  returningLoan = false;
   private loansSub?: Subscription;
 
   conditionLabels: Record<string, string> = {
@@ -85,7 +88,8 @@ export class BookDetailComponent implements OnInit, OnDestroy {
     private bookService: BookService,
     private authService: AuthService,
     private snackBar: MatSnackBar,
-    private loans: ReaderLoansService
+    private loans: ReaderLoansService,
+    private library40: Library40Service
   ) {}
 
   ngOnDestroy(): void {
@@ -143,35 +147,65 @@ export class BookDetailComponent implements OnInit, OnDestroy {
   }
 
   chooseLoan(mode: 'fisico' | 'virtual'): void {
-    if (!this.book) return;
+    if (!this.book || this.startingLoan) return;
     if (!this.isLoggedIn) {
       this.router.navigate(['/auth/login'], {
         queryParams: { returnUrl: `libro/${this.book.id}`, reason: 'Inicia sesión para pedir el libro.' }
       });
       return;
     }
-    const until = new Date();
-    until.setDate(until.getDate() + this.loanDays);
-    this.loans.save({
-      bookId: String(this.book.id),
-      title: this.book.title,
-      author: this.book.author,
-      slot: this.book.slot,
-      mode,
-      until: until.toISOString()
+    const book = this.book;
+    this.startingLoan = true;
+    this.library40.startReading(Number(book.id), mode).subscribe({
+      next: () => {
+        const until = new Date();
+        until.setDate(until.getDate() + this.loanDays);
+        this.loans.save({
+          bookId: String(book.id),
+          title: book.title,
+          author: book.author,
+          slot: book.slot,
+          mode,
+          until: until.toISOString()
+        });
+        this.loanMode = mode;
+        this.startingLoan = false;
+        const where = mode === 'fisico'
+          ? `Está disponible. Puedes recogerlo hoy en ${book.slot}. El préstamo es de ${this.loanDays} días y puedes devolverlo antes.`
+          : `La copia digital queda contigo ${this.loanDays} días. Puedes devolverla antes. El ejemplar físico sigue en ${book.slot}.`;
+        this.snackBar.open(where, 'Cerrar', { duration: 7000, panelClass: ['snackbar-success'] });
+      },
+      error: (error) => {
+        this.startingLoan = false;
+        this.snackBar.open(error?.error?.message || 'No se pudo iniciar el préstamo.', 'Cerrar', {
+          duration: 5000,
+          panelClass: ['snackbar-error']
+        });
+      }
     });
-    this.loanMode = mode;
-    const where = mode === 'fisico'
-      ? `Está disponible. Puedes recogerlo hoy en ${this.book.slot}. El préstamo es de ${this.loanDays} días y puedes devolverlo antes.`
-      : `La copia digital queda contigo ${this.loanDays} días. Puedes devolverla antes. El ejemplar físico sigue en ${this.book.slot}.`;
-    this.snackBar.open(where, 'Cerrar', { duration: 7000, panelClass: ['snackbar-success'] });
   }
 
   returnLoan(): void {
-    if (!this.book) return;
+    if (!this.book || this.returningLoan) return;
     const loan = this.loans.find(this.book.id);
     if (!loan) return;
-    this.loans.askReturn(loan);
+    const bookId = String(this.book.id);
+    this.returningLoan = true;
+    this.library40.returnReading(Number(this.book.id)).subscribe({
+      next: (session) => {
+        this.returningLoan = false;
+        this.loans.remove(bookId);
+        this.loanMode = null;
+        this.loans.askReturn(session);
+      },
+      error: (error) => {
+        this.returningLoan = false;
+        this.snackBar.open(error?.error?.message || 'No se pudo registrar la devolución.', 'Cerrar', {
+          duration: 5000,
+          panelClass: ['snackbar-error']
+        });
+      }
+    });
   }
 
   loanUntil(): string {

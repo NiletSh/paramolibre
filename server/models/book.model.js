@@ -60,6 +60,7 @@ class Book {
       rfidUid: row.rfid_uid || null,
       rfid_or_sensor_id: row.rfid_or_sensor_id || row.rfid_uid || null,
       shelf_slot_location: row.shelf_slot_location || null,
+      shelf_presence: row.shelf_presence || 'present',
       physical_condition: row.physical_condition || null,
       lexical_complexity: row.lexical_complexity || null
     };
@@ -109,6 +110,7 @@ class Book {
         u.foto_perfil AS owner_image,
         l.rfid_or_sensor_id,
         l.shelf_slot_location,
+        l.shelf_presence,
         l.physical_condition,
         l.lexical_complexity,
         (SELECT t.uid FROM tarjetas_rfid t WHERE t.libro_id = l.id LIMIT 1) AS rfid_uid
@@ -354,7 +356,7 @@ class Book {
   }
 
   static async updateDigitalTwin(id, fields) {
-    const allowed = ['rfid_or_sensor_id', 'shelf_slot_location', 'physical_condition', 'lexical_complexity'];
+    const allowed = ['rfid_or_sensor_id', 'shelf_slot_location', 'shelf_presence', 'physical_condition', 'lexical_complexity'];
     const sets = [];
     const params = [];
     for (const key of allowed) {

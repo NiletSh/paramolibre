@@ -5,7 +5,8 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ChatTurn, EvaluateResponse, ReadingSession } from '../../models/library40.model';
 import { Library40Service } from '../../services/library40.service';
-import { ReaderLoan, ReaderLoansService } from '../../services/reader-loans.service';
+import { ReaderLoansService } from '../../services/reader-loans.service';
+import { ShelfLiveService } from '../../services/shelf-live.service';
 
 @Component({
   selector: 'app-post-reading-ai-chat',
@@ -23,33 +24,53 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
   draft = '';
   sending = false;
   error = '';
+  pendingError = '';
   result: EvaluateResponse | null = null;
-  localBookId = '';
+  answeredBefore = 0;
+  skippedQuestions = 0;
+  skipsRemaining = 0;
+  skipStatusLoading = true;
+  skipStatusLoaded = false;
+  skipStatusError = '';
 
   private userSub?: Subscription;
   private returnSub?: Subscription;
+  private shelfSub?: Subscription;
 
   constructor(
     private auth: AuthService,
     private library40: Library40Service,
-    private loans: ReaderLoansService
+    private loans: ReaderLoansService,
+    private shelfLive: ShelfLiveService
   ) {}
 
   ngOnInit(): void {
-    this.returnSub = this.loans.returnRequests.subscribe((loan) => this.startLocal(loan));
+    this.returnSub = this.loans.returnRequests.subscribe((session) => this.start(session));
+    this.shelfSub = this.shelfLive.events$.subscribe((state) => {
+      if (state.result !== 'placed') return;
+      if (state.bookId) this.loans.remove(String(state.bookId));
+      this.dismissed = false;
+      this.loadPending();
+    });
     this.userSub = this.auth.currentUser$.subscribe((user) => {
       if (!user) {
         this.pending = [];
+        this.pendingError = '';
         this.open = false;
+        this.skipsRemaining = 0;
+        this.skipStatusLoading = false;
+        this.skipStatusLoaded = false;
         return;
       }
       this.loadPending();
+      this.loadSkipStatus();
     });
   }
 
   ngOnDestroy(): void {
     this.userSub?.unsubscribe();
     this.returnSub?.unsubscribe();
+    this.shelfSub?.unsubscribe();
   }
 
   @HostListener('document:keydown.escape')
@@ -66,41 +87,17 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
   }
 
   get questionLabel(): string {
-    return `Pregunta ${Math.min(this.userTurns + 1, 2)} de 2`;
+    return `Pregunta ${Math.min(this.answeredBefore + this.userTurns + this.skippedQuestions + 1, 2)} de 2`;
   }
 
   start(session: ReadingSession): void {
-    this.localBookId = '';
     this.active = session;
     this.messages = [];
     this.result = null;
     this.error = '';
     this.draft = '';
-    this.open = true;
-    this.ask();
-  }
-
-  startLocal(loan: ReaderLoan): void {
-    this.localBookId = loan.bookId;
-    this.active = {
-      id: 0,
-      user_id: 0,
-      book_id: 0,
-      checked_out_at: '',
-      returned_at: null,
-      reading_duration_minutes: null,
-      comprehension_status: 'PENDIENTE_VALIDACION',
-      comprehension_score: null,
-      ai_qualitative_summary: null,
-      earned_reader_points: 0,
-      title: loan.title,
-      author: loan.author
-    };
-    this.messages = [];
-    this.result = null;
-    this.error = '';
-    this.draft = '';
-    this.dismissed = true;
+    this.answeredBefore = Number(session.comprehension_questions_answered || 0);
+    this.skippedQuestions = Number(session.comprehension_questions_skipped || 0);
     this.open = true;
     this.ask();
   }
@@ -109,7 +106,6 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
     const finished = Boolean(this.result?.done);
     this.open = false;
     this.sending = false;
-    this.localBookId = '';
     if (finished) this.loadPending();
   }
 
@@ -126,69 +122,108 @@ export class PostReadingAIChatComponent implements OnInit, OnDestroy {
 
   send(): void {
     const text = this.draft.trim();
-    if (!text || this.sending || this.result || this.userTurns >= 2) return;
+    if (!text || this.sending || this.result || this.answeredBefore + this.userTurns + this.skippedQuestions >= 2) return;
     this.draft = '';
     this.messages = [...this.messages, { role: 'user', content: text }];
     this.ask();
   }
 
-  private askLocal(): void {
-    if (!this.active) return;
-    const title = this.active.title || 'este libro';
-    const questions = [
-      `¿Qué idea o momento de "${title}" te marcó más y por qué?`,
-      'Explícale el conflicto central a alguien que no lo leyó.'
-    ];
-    if (this.userTurns < 2) {
-      this.messages = [...this.messages, { role: 'assistant', content: questions[this.userTurns] }];
-      this.sending = false;
-      return;
-    }
-    const answers = this.messages.filter((message) => message.role === 'user').map((message) => message.content).join(' ');
-    const score = answers.length >= 140 ? 84 : answers.length >= 60 ? 70 : 58;
-    const points = Math.round(score / 2);
-    this.result = {
-      done: true,
-      provider: 'offline',
-      reply: null,
-      comprehension_score: score,
-      ai_qualitative_summary: 'La devolución quedó registrada. Lo que contaste alcanza para cerrar esta lectura.',
-      points_awarded: points
+  skipQuestion(): void {
+    if (!this.active || this.sending || this.result || this.skipStatusLoading) return;
+    if (this.skipStatusLoaded && this.skipsRemaining < 1) return;
+    if (this.answeredBefore + this.userTurns + this.skippedQuestions >= 2) return;
+
+    this.sending = true;
+    this.error = '';
+    const request = {
+      session_id: this.active.id,
+      answered_questions: this.answeredBefore + this.userTurns
     };
-    this.loans.remove(this.localBookId);
-    this.sending = false;
+    this.library40.skipQuestion(request).subscribe({
+      next: (response) => {
+        this.sending = false;
+        this.skipsRemaining = response.skips_remaining;
+        this.skipStatusLoaded = true;
+        this.skipStatusError = '';
+        this.skippedQuestions += 1;
+
+        if (response.omitted) {
+          this.result = {
+            done: true,
+            omitted: true,
+            provider: 'stored',
+            reply: null,
+            ai_qualitative_summary: 'Omitiste las dos preguntas de esta lectura. Quedó registrada sin puntaje.',
+            points_awarded: 0
+          };
+          return;
+        }
+
+        this.messages = [
+          ...this.messages,
+          { role: 'assistant', content: 'Está bien, seguimos con otra pregunta del libro.' }
+        ];
+        this.ask();
+      },
+      error: (error: { error?: { message?: string } }) => {
+        this.sending = false;
+        this.error = error?.error?.message || 'No se pudo omitir esta pregunta.';
+        if (error?.error?.message?.includes('dos oportunidades')) {
+          this.skipsRemaining = 0;
+          this.skipStatusLoaded = true;
+        }
+      }
+    });
   }
 
   private loadPending(): void {
     this.library40.getPendingSessions().subscribe({
       next: (sessions) => {
         this.pending = sessions;
+        this.pendingError = '';
         if (!sessions.length) this.dismissed = false;
       },
       error: () => {
         this.pending = [];
+        this.pendingError = 'No se pudieron cargar las lecturas pendientes. Revisa tu conexión e inténtalo de nuevo.';
+      }
+    });
+  }
+
+  private loadSkipStatus(): void {
+    this.skipStatusLoading = true;
+    this.skipStatusLoaded = false;
+    this.skipStatusError = '';
+    this.library40.getSkipStatus().subscribe({
+      next: (status) => {
+        this.skipsRemaining = status.skips_remaining;
+        this.skipStatusLoading = false;
+        this.skipStatusLoaded = true;
+      },
+      error: () => {
+        this.skipStatusLoading = false;
+        this.skipStatusLoaded = false;
+        this.skipStatusError = 'No se pudo consultar cuántas omisiones te quedan.';
       }
     });
   }
 
   private ask(): void {
     if (!this.active) return;
-    if (this.localBookId) {
-      this.askLocal();
-      return;
-    }
     this.sending = true;
     this.error = '';
     this.library40.evaluate({
       session_id: this.active.id,
       title: this.active.title || '',
       author: this.active.author || '',
+      answered_questions: this.answeredBefore + this.userTurns,
       messages: this.messages
     }).subscribe({
       next: (response) => {
         this.sending = false;
         if (response.done) {
           this.result = response;
+          if (Number(response.points_awarded || 0) > 0) this.library40.notifyCapitalUpdated();
           return;
         }
         if (response.reply) {

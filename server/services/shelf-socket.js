@@ -3,9 +3,12 @@ const { WebSocketServer } = require('ws');
 const { handleShelfReading } = require('./shelf.service');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'paramo_libre_secret_key';
+const HTTP_DEVICE_TIMEOUT_MS = 45000;
 
 const browsers = new Set();
 const devices = new Set();
+let lastHttpDeviceActivity = 0;
+let httpDeviceTimeout;
 
 const snapshot = {
   type: 'shelf',
@@ -21,7 +24,8 @@ const snapshot = {
 };
 
 function deviceOnline() {
-  return devices.size > 0;
+  return devices.size > 0
+    || (lastHttpDeviceActivity > 0 && Date.now() - lastHttpDeviceActivity < HTTP_DEVICE_TIMEOUT_MS);
 }
 
 function send(ws, payload) {
@@ -35,6 +39,29 @@ function publish(payload) {
   Object.assign(snapshot, payload, { deviceOnline: deviceOnline() });
   for (const client of browsers) {
     if (client.readyState === 1) client.send(message);
+  }
+}
+
+function markHttpDeviceSeen() {
+  const wasOnline = deviceOnline();
+  lastHttpDeviceActivity = Date.now();
+  if (httpDeviceTimeout) clearTimeout(httpDeviceTimeout);
+  httpDeviceTimeout = setTimeout(() => {
+    if (!deviceOnline()) {
+      publish({
+        type: 'shelf',
+        result: 'status',
+        message: 'El estante dejó de enviar datos.'
+      });
+    }
+  }, HTTP_DEVICE_TIMEOUT_MS);
+
+  if (!wasOnline) {
+    publish({
+      type: 'shelf',
+      result: 'status',
+      message: 'Estante conectado por HTTP.'
+    });
   }
 }
 
@@ -187,5 +214,6 @@ function attachShelfSocket(server) {
 
 module.exports = {
   attachShelfSocket,
-  publishShelf: publish
+  publishShelf: publish,
+  markHttpDeviceSeen
 };

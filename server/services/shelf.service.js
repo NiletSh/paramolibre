@@ -63,6 +63,9 @@ async function bindCard(uidRaw, bookIdRaw) {
     [bookId]
   );
   if (delLibro.length) {
+    if (normalizeUid(delLibro[0].uid) === uid) {
+      return { uid, bookId, title: book.title, alreadyLinked: true };
+    }
     const error = new Error('Este libro ya tiene una tarjeta vinculada y no se puede cambiar.');
     error.status = 409;
     throw error;
@@ -112,36 +115,27 @@ function resolveSlot(shelfSlotLocation, slotIndex) {
   return `Modulo-${moduleName}-Nivel-${level}`;
 }
 
-async function safeReturn(bookId, shelfSlotLocation, slotIndex, uid) {
+async function returnBook(bookId, shelfSlotLocation, slotIndex, uid) {
   const slot = resolveSlot(shelfSlotLocation, slotIndex) || 'Modulo-A-Nivel-1';
-  try {
-    await onBookPlaced({
-      bookId,
-      shelfSlotLocation: slot,
-      rfidOrSensorId: uid || null
-    });
-  } catch (error) {
-    console.warn('Gemelo digital (devolución):', error.message);
-  }
+  await onBookPlaced({
+    bookId,
+    shelfSlotLocation: slot,
+    rfidOrSensorId: uid || null
+  });
   return slot;
 }
 
-async function safeCheckout(bookId, explicitUserId) {
+async function checkoutBook(bookId, explicitUserId) {
   const readerId = Number(explicitUserId) || null;
-  if (!readerId) return;
-  try {
-    await onBookRemoved({ bookId, userId: readerId });
-  } catch (error) {
-    console.warn('Sesión de lectura (retiro):', error.message);
-  }
+  await onBookRemoved({ bookId, userId: readerId });
 }
 
 async function handleShelfReading({ bookId, uid, event, weight, shelfSlotLocation, slotIndex, userId }) {
-  const normalizedEvent = String(event || 'removed').toLowerCase();
+  const requestedEvent = String(event || '').trim().toLowerCase();
   const cleanUid = normalizeUid(uid);
   let resolvedBookId = Number(bookId) || null;
 
-  if (!['removed', 'placed'].includes(normalizedEvent)) {
+  if (requestedEvent && !['removed', 'placed'].includes(requestedEvent)) {
     const error = new Error('event debe ser "removed" o "placed"');
     error.status = 400;
     throw error;
@@ -184,15 +178,35 @@ async function handleShelfReading({ bookId, uid, event, weight, shelfSlotLocatio
 
   const title = book.title || 'Libro';
   const readerId = Number(userId) || null;
+  const normalizedEvent = requestedEvent || (book.shelf_presence === 'away' ? 'placed' : 'removed');
 
   if (normalizedEvent === 'placed') {
+    const slot = await returnBook(
+      resolvedBookId,
+      shelfSlotLocation || book.shelf_slot_location,
+      slotIndex,
+      cleanUid
+    );
+    if (book.shelf_presence !== 'away') {
+      return {
+        type: 'shelf',
+        result: 'placed',
+        correct: true,
+        uid: cleanUid,
+        bookId: resolvedBookId,
+        exchangeId: null,
+        title,
+        weight: weight ?? null,
+        shelf_slot_location: slot,
+        message: `"${title}" ya está en el estante.`
+      };
+    }
     await notifyEveryone({
       tipo: 'estante_deposito',
       titulo: 'Libro devuelto',
       mensaje: `"${title}" volvió al estante.`,
       bookId: resolvedBookId
     });
-    const slot = await safeReturn(resolvedBookId, shelfSlotLocation, slotIndex, cleanUid);
     return {
       type: 'shelf',
       result: 'placed',
@@ -207,8 +221,22 @@ async function handleShelfReading({ bookId, uid, event, weight, shelfSlotLocatio
     };
   }
 
+  if (book.shelf_presence === 'away') {
+    return {
+      type: 'shelf',
+      result: 'loan',
+      correct: true,
+      uid: cleanUid,
+      bookId: resolvedBookId,
+      exchangeId: null,
+      title,
+      weight: weight ?? null,
+      message: `"${title}" ya está fuera del estante.`
+    };
+  }
+
   await notifyRemoval(book, readerId);
-  await safeCheckout(resolvedBookId, readerId);
+  await checkoutBook(resolvedBookId, readerId);
   return {
     type: 'shelf',
     result: 'loan',

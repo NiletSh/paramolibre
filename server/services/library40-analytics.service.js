@@ -35,7 +35,7 @@ function mapTwin(rows) {
   const unslotted = [];
 
   for (const row of rows) {
-    const away = row.comprehension_status === 'EN_CURSO';
+    const away = row.shelf_presence === 'away' || row.comprehension_status === 'EN_CURSO';
     const days = away ? Number(row.days_out || 0) : 0;
     const cell = {
       presence: away ? 'away' : 'present',
@@ -159,15 +159,19 @@ async function loadTwin() {
       l.titulo,
       l.autor,
       l.shelf_slot_location,
+      l.shelf_presence,
       l.physical_condition,
       l.lexical_complexity,
       c.nombre AS category,
       rs.comprehension_status,
+      rs.reading_mode,
       GREATEST(0, DATEDIFF(NOW(), rs.checked_out_at)) AS days_out
     FROM libros l
     LEFT JOIN categorias c ON c.id = l.categoria_id
     LEFT JOIN reading_sessions rs
-      ON rs.book_id = l.id AND rs.comprehension_status = 'EN_CURSO'
+      ON rs.book_id = l.id
+      AND rs.comprehension_status = 'EN_CURSO'
+      AND rs.reading_mode = 'fisico'
     WHERE l.activo = TRUE
       AND (l.shelf_slot_location IS NOT NULL OR rs.id IS NOT NULL)
   `);

@@ -9,8 +9,12 @@
 ALTER TABLE libros
   ADD COLUMN rfid_or_sensor_id VARCHAR(64) NULL AFTER ubicacion,
   ADD COLUMN shelf_slot_location VARCHAR(80) NULL AFTER rfid_or_sensor_id,
-  ADD COLUMN physical_condition ENUM('OPTIMO', 'DESGASTE', 'REPARACION') NULL AFTER shelf_slot_location,
+  ADD COLUMN shelf_presence ENUM('present', 'away') NOT NULL DEFAULT 'present' AFTER shelf_slot_location,
+  ADD COLUMN physical_condition ENUM('OPTIMO', 'DESGASTE', 'REPARACION') NULL AFTER shelf_presence,
   ADD COLUMN lexical_complexity ENUM('BASICO', 'INTERMEDIO', 'AVANZADO') NULL AFTER physical_condition;
+
+ALTER TABLE usuarios
+  ADD COLUMN comprehension_skips_used TINYINT UNSIGNED NOT NULL DEFAULT 0;
 
 CREATE INDEX idx_libros_slot ON libros (shelf_slot_location);
 
@@ -18,10 +22,14 @@ CREATE TABLE IF NOT EXISTS reading_sessions (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,
   book_id INT UNSIGNED NOT NULL,
+  reading_mode ENUM('fisico', 'virtual') NOT NULL DEFAULT 'fisico',
   checked_out_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   returned_at TIMESTAMP NULL DEFAULT NULL,
   reading_duration_minutes INT UNSIGNED NULL,
   comprehension_status ENUM('EN_CURSO', 'PENDIENTE_VALIDACION', 'VALIDADO', 'OMITIDO') NOT NULL DEFAULT 'EN_CURSO',
+  comprehension_questions_skipped TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  comprehension_questions_answered TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  comprehension_answers LONGTEXT NULL,
   comprehension_score TINYINT UNSIGNED NULL,
   ai_qualitative_summary TEXT NULL,
   earned_reader_points INT UNSIGNED NOT NULL DEFAULT 0,

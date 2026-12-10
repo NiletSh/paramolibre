@@ -10,23 +10,27 @@ const PHYSICAL = new Set(['OPTIMO', 'DESGASTE', 'REPARACION']);
  */
 async function onBookPlaced({ bookId, shelfSlotLocation, rfidOrSensorId }) {
   const fields = {
-    shelf_slot_location: String(shelfSlotLocation || 'Modulo-A-Nivel-1').slice(0, 80)
+    shelf_slot_location: String(shelfSlotLocation || 'Modulo-A-Nivel-1').slice(0, 80),
+    shelf_presence: 'present'
   };
   if (rfidOrSensorId) {
     fields.rfid_or_sensor_id = String(rfidOrSensorId).slice(0, 64);
   }
-  await Book.updateDigitalTwin(bookId, fields);
   const session = await ReadingSession.closeActiveByBook(bookId);
+  await Book.updateDigitalTwin(bookId, fields);
   return { shelf_slot_location: fields.shelf_slot_location, session };
 }
 
 /** Retiro / préstamo: abre una ReadingSession EN_CURSO si el libro no tiene otra. */
 async function onBookRemoved({ bookId, userId }) {
-  if (!bookId || !userId) return null;
-  return ReadingSession.openIfNeeded({
+  if (!bookId) return null;
+  const session = userId ? await ReadingSession.openIfNeeded({
     userId: Number(userId),
-    bookId: Number(bookId)
-  });
+    bookId: Number(bookId),
+    readingMode: 'fisico'
+  }) : null;
+  await Book.updateDigitalTwin(bookId, { shelf_presence: 'away' });
+  return session;
 }
 
 function assertPhysical(value) {

@@ -39,17 +39,30 @@ function modelName(provider) {
   return (process.env.LLM_MODEL || '').trim() || DEFAULT_MODELS[provider];
 }
 
+function offlineQuestion(questionIndex, title, description) {
+  const context = String(description || '').replace(/\s+/g, ' ').trim().slice(0, 220);
+  if (!context || context.toLowerCase() === 'no disponible') {
+    return `¿Qué idea o experiencia de "${title}" te gustaría comentar después de leerlo?`;
+  }
+  const excerpt = context.replace(/[.!?]+$/, '');
+  const questions = [
+    `La descripción de "${title}" presenta esta idea: «${excerpt}». ¿Qué parte te llamó más la atención y por qué?`,
+    `A partir de la descripción de "${title}" («${excerpt}»), ¿qué reflexión te dejó el libro sobre ese tema?`
+  ];
+  return questions[Math.min(questionIndex, 1)];
+}
+
 function offlineReply({ system, messages }) {
   const titleMatch = String(system).match(/Libro:\s+"([^"]+)"/);
   const title = titleMatch ? titleMatch[1] : 'este libro';
-  const userTurns = messages.filter((message) => message.role === 'user').length;
-  const questions = [
-    `¿Qué idea o momento de "${title}" te marcó más y por qué?`,
-    'Explícale el conflicto central a alguien que no lo leyó.'
-  ];
-
-  if (userTurns < 2) {
-    return { provider: 'offline', text: questions[userTurns] || questions[1] };
+  const descriptionMatch = String(system).match(/Descripción del libro:\s*([\s\S]*?)\.\s*\nEl lector respondió/);
+  const description = descriptionMatch ? descriptionMatch[1].trim() : '';
+  const resolvedMatch = String(system).match(/(\d+) de 2\b/);
+  const questionsResolved = resolvedMatch
+    ? Number(resolvedMatch[1])
+    : messages.filter((message) => message.role === 'user').length;
+  if (questionsResolved < 2) {
+    return { provider: 'offline', text: offlineQuestion(questionsResolved, title, description) };
   }
 
   const answers = messages.filter((message) => message.role === 'user').map((message) => message.content);
@@ -160,4 +173,4 @@ async function complete({ system, messages, temperature = 0.7, json = false }) {
   return completeOpenAI({ system, messages: history, temperature, json });
 }
 
-module.exports = { complete, providerName };
+module.exports = { complete, providerName, offlineQuestion };

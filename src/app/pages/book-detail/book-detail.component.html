@@ -153,16 +153,16 @@
           Editar libro
         </button>
 
-        <button class="btn-exchange-main" *ngIf="book.status === 'available' && !loanMode" (click)="chooseLoan('fisico')">
+        <button class="btn-exchange-main" *ngIf="book.status === 'available' && !loanMode" (click)="chooseLoan('fisico')" [disabled]="startingLoan">
           <span class="material-icons">inventory_2</span>
           Lo quiero físico
         </button>
-        <button class="btn-back-secondary" *ngIf="book.status === 'available' && !loanMode" (click)="chooseLoan('virtual')">
+        <button class="btn-back-secondary" *ngIf="book.status === 'available' && !loanMode" (click)="chooseLoan('virtual')" [disabled]="startingLoan">
           <span class="material-icons">devices</span>
           Lo quiero virtual
         </button>
 
-        <button class="btn-exchange-main" *ngIf="loanMode" (click)="returnLoan()">
+        <button class="btn-exchange-main" *ngIf="loanMode" (click)="returnLoan()" [disabled]="returningLoan">
           <span class="material-icons">assignment_return</span>
           Devolver
         </button>

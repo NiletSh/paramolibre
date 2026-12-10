@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { AuthService } from '../core/services/auth.service';
+import { ReadingSession } from '../models/library40.model';
 
 export interface ReaderLoan {
   bookId: string;
@@ -17,7 +18,7 @@ export interface ReaderLoan {
 export class ReaderLoansService {
   private readonly loansSubject = new BehaviorSubject<ReaderLoan[]>([]);
   readonly loans$ = this.loansSubject.asObservable();
-  readonly returnRequests = new Subject<ReaderLoan>();
+  readonly returnRequests = new Subject<ReadingSession>();
 
   constructor(private auth: AuthService) {
     this.auth.currentUser$.subscribe(() => this.reload());
@@ -46,8 +47,8 @@ export class ReaderLoansService {
     localStorage.removeItem(`pl_loan_${bookId}`);
   }
 
-  askReturn(loan: ReaderLoan): void {
-    this.returnRequests.next(loan);
+  askReturn(session: ReadingSession): void {
+    this.returnRequests.next(session);
   }
 
   private reload(): void {

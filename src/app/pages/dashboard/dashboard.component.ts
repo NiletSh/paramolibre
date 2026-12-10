@@ -3,6 +3,7 @@ import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/services/auth.service';
 import { PerfilService } from '../../services/perfil.service';
 import { DashboardActivity, DashboardBook, DashboardService } from '../../services/dashboard.service';
@@ -15,7 +16,7 @@ import { ReaderLoan, ReaderLoansService } from '../../services/reader-loans.serv
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule],
+  imports: [CommonModule, RouterLink, MatIconModule, MatSnackBarModule],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss'
 })
@@ -35,6 +36,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   activities: DashboardActivity[] = [];
   loans: ReaderLoan[] = [];
   private loansSub?: Subscription;
+  private capitalSub?: Subscription;
+  returningLoanId: string | null = null;
 
   quickActions = [
     { label: 'Explorar catalogo', description: 'Encuentra tu siguiente lectura', icon: 'explore', link: '/catalogo', tone: 'catalog' },
@@ -48,11 +51,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     private dashboardService: DashboardService,
     private bookService: BookService,
     private library40: Library40Service,
-    private readerLoans: ReaderLoansService
+    private readerLoans: ReaderLoansService,
+    private snackBar: MatSnackBar
   ) {}
 
   ngOnDestroy(): void {
     this.loansSub?.unsubscribe();
+    this.capitalSub?.unsubscribe();
   }
 
   ngOnInit(): void {
@@ -67,11 +72,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (user?.id) {
       this.readerCode = `PL-${user.id}`;
     }
-    this.library40.getCapital().subscribe({
-      next: (capital) => {
-        this.capital = capital;
-      }
-    });
+    this.loadCapital();
+    this.capitalSub = this.library40.capitalUpdated$.subscribe(() => this.loadCapital());
 
     this.perfilService.getPerfil().subscribe({
       next: (profile) => {
@@ -89,7 +91,30 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   returnLoan(loan: ReaderLoan): void {
-    this.readerLoans.askReturn(loan);
+    if (this.returningLoanId) return;
+    this.returningLoanId = loan.bookId;
+    this.library40.returnReading(Number(loan.bookId)).subscribe({
+      next: (session) => {
+        this.returningLoanId = null;
+        this.readerLoans.remove(loan.bookId);
+        this.readerLoans.askReturn(session);
+      },
+      error: (error) => {
+        this.returningLoanId = null;
+        this.snackBar.open(error?.error?.message || 'No se pudo registrar la devolución.', 'Cerrar', {
+          duration: 5000,
+          panelClass: ['snackbar-error']
+        });
+      }
+    });
+  }
+
+  private loadCapital(): void {
+    this.library40.getCapital().subscribe({
+      next: (capital) => {
+        this.capital = capital;
+      }
+    });
   }
 
   loanDate(value: string): string {
